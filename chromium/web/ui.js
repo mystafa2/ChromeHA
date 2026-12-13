@@ -150,11 +150,11 @@ async function readStatus(id, authenticate = false) {
   if (!response.ok) throw Error();
   const data = await response.json();
   if (id !== generation) return;
-  const {version, quality, auto_window_size, cpu, memory_mb, language, refresh_seconds, incognito, kiosk} = data;
+  const {version, chromium_version, quality, auto_window_size, cpu, memory_mb, language, refresh_seconds, incognito, kiosk} = data;
   if (authenticate && !saved('quality')) {
     $('quality').value = ({low:'3', balanced:'6', high:'9'})[quality] || 'auto';
   }
-  info = {version, quality, auto_window_size, cpu, memory_mb, language, refresh_seconds, incognito, kiosk};
+  info = {version, chromium_version, quality, auto_window_size, cpu, memory_mb, language, refresh_seconds, incognito, kiosk};
   $('size').disabled = !auto_window_size;
   if (!auto_window_size) $('size').value = 'keep';
   root.dataset.kiosk = String(Boolean(kiosk));
@@ -238,7 +238,7 @@ $('restart').onclick = () => { $('prefs').close(); restart(); };
 function diagnostics() {
   const metric = (value, unit) => value == null ? '—' : `${value} ${unit}`;
   const rows = {
-    'Стан': $('state').textContent, 'Версія': info.version, 'Процесор': metric(info.cpu, '%'),
+    'Стан': $('state').textContent, 'ChromeHA': info.version, 'Chromium': info.chromium_version, 'Процесор': metric(info.cpu, '%'),
     'Пам’ять': metric(info.memory_mb, 'МБ'), 'Мова': info.language,
     'Режим': [info.incognito && 'Інкогніто', info.kiosk && 'Кіоск'].filter(Boolean).join(', ') || 'Звичайний',
     'Автооновлення': info.refresh_seconds ? `${info.refresh_seconds} с` : 'Вимкнено',

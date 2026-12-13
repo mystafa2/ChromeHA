@@ -109,6 +109,18 @@ def dependencies(dockerfile):
     return names
 
 
+CHROMIUM_BASELINE = '158.0.8127.107-r0'
+
+
+def check_chromium(version, arch):
+    def parts(value):
+        require(re.fullmatch(r'\d+\.\d+\.\d+\.\d+-r\d+', value), 'Unexpected Chromium package format')
+        return tuple(map(int, re.findall(r'\d+', value)))
+    require(parts(version) >= parts(CHROMIUM_BASELINE), f'{arch}: old Chromium {version}')
+    if parts(version) > parts(CHROMIUM_BASELINE):
+        print(f'::warning title=Chromium update::{arch}: {CHROMIUM_BASELINE} -> {version}; rebuild ChromeHA')
+
+
 def packages(branch, arch, pin, required):
     available = {}
     for repo in ("main", "community"):
@@ -122,6 +134,7 @@ def packages(branch, arch, pin, required):
     for package in required:
         require(package in available, f"Missing Alpine {branch}/{arch}: {package}")
     print(f"Alpine {branch}/{arch}:", *(f"{p}={available[p]}" for p in required))
+    check_chromium(available["chromium"], arch)
     if summary := os.getenv("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as report:
             print(f"- Alpine {branch} `{arch}`: Chromium `{available['chromium']}`", file=report)

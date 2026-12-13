@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 import json
 import os
+import re
 import secrets
 import stat
 import time
@@ -16,6 +17,17 @@ MAX = 50 * 1024 * 1024
 ROOT = Path(__file__).resolve().parent
 
 
+def browser_version(path=ROOT / 'browser-version'):
+    try:
+        match = re.match(r'Chromium (\d+\.\d+\.\d+\.\d+)\b', path.read_text())
+    except OSError:
+        return None
+    return match[1] if match else None
+
+
+CHROMIUM_VERSION = browser_version()
+
+
 def error(reason, code=400):
     return web.json_response({'error': reason}, status=code)
 
@@ -26,7 +38,7 @@ async def headers(request, response):
         return
     response.headers.update({
         'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer', 'X-ChromeHA-Version': '2.0.1',
+        'Referrer-Policy': 'no-referrer', 'X-ChromeHA-Version': '2.0.2',
         'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' wss: ws:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
     })
 
@@ -161,7 +173,7 @@ def make_app(options, secret, data=Path('/data'), share=Path('/share/chromium'),
         defaults = dict(quality='adaptive', show_home=True, auto_window_size=True,
                         language='uk', kiosk=False, incognito=False, refresh_seconds=0)
         public = {k: options.get(k, v) for k, v in defaults.items()}
-        return web.json_response(dict(public, password=secret, version='2.0.1', cpu=cpu, memory_mb=mem))
+        return web.json_response(dict(public, password=secret, version='2.0.2', chromium_version=CHROMIUM_VERSION, cpu=cpu, memory_mb=mem))
 
     async def resize(request):
         if not options.get('auto_window_size', True):

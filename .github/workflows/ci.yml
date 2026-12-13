@@ -71,6 +71,10 @@ jobs:
             -v "$PWD/chromium:/src:ro" "$IMAGE" -ec '
               apk info -e chromium novnc py3-aiohttp
               apk list --installed chromium
+              chromium --version
+              chromium --version | cmp - /opt/chromeha/browser-version
+              cd /opt/chromeha
+              python3 -c "import gateway; assert gateway.CHROMIUM_VERSION; print(gateway.CHROMIUM_VERSION)"
               python3 -c "import aiohttp.web"
               test -x /run.sh
               bash -n /run.sh

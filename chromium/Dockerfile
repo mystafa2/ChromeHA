@@ -1,4 +1,4 @@
-ARG BUILD_FROM=ghcr.io/home-assistant/base:3.23
+ARG BUILD_FROM=ghcr.io/home-assistant/base:3.24
 FROM ${BUILD_FROM}
 ARG CHROMIUM_VERSION
 
@@ -24,6 +24,8 @@ COPY config.json /opt/chromeha/config.json
 COPY gateway.py /opt/chromeha/gateway.py
 COPY web/ /opt/chromeha/web/
 COPY run.sh /run.sh
-RUN chmod 0755 /run.sh
+RUN chmod 0755 /run.sh && mkdir -p /opt/chromeha && \
+    chromium --version > /opt/chromeha/browser-version && \
+    grep -E '^Chromium [0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' /opt/chromeha/browser-version
 
 CMD ["/run.sh"]

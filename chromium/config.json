@@ -1,6 +1,6 @@
 {
   "name": "Chromium Browser",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "slug": "chromium_ha",
   "description": "Повноцінний Chromium у Home Assistant: веб-браузер у бічній панелі через Ingress/noVNC з українськими налаштуваннями, вкладками, приватним режимом і автоматичним масштабуванням під екран.",
   "url": "https://github.com/mystafa2/ChromeHA",
@@ -9,8 +9,8 @@
     "aarch64"
   ],
   "build_from": {
-    "amd64": "ghcr.io/home-assistant/amd64-base:3.23",
-    "aarch64": "ghcr.io/home-assistant/aarch64-base:3.23"
+    "amd64": "ghcr.io/home-assistant/amd64-base:3.24",
+    "aarch64": "ghcr.io/home-assistant/aarch64-base:3.24"
   },
   "startup": "application",
   "boot": "manual",

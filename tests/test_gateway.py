@@ -29,7 +29,17 @@ class GatewayTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.c.put('/api/tiles', json=[])).status, 403)
         r = await self.c.get('/api/status')
         self.assertEqual(r.headers['Cache-Control'], 'no-store')
-        self.assertEqual((await r.json())['version'], '2.0.1')
+        self.assertEqual((await r.json())['version'], '2.0.2')
+
+    async def test_browser_version(self):
+        path = self.root / 'browser-version'
+        self.assertIsNone(gateway.browser_version(path))
+        path.write_text('unexpected output')
+        self.assertIsNone(gateway.browser_version(path))
+        path.write_text('Chromium 158.0.8127.107 Alpine Linux')
+        with patch.object(gateway, 'CHROMIUM_VERSION', gateway.browser_version(path)):
+            r = await self.c.get('/api/status')
+            self.assertEqual((await r.json())['chromium_version'], '158.0.8127.107')
 
     async def test_supervisor_entry(self):
         cfg = json.loads((gateway.ROOT / 'config.json').read_text())
