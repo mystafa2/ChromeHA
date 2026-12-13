@@ -150,11 +150,11 @@ async function readStatus(id, authenticate = false) {
   if (!response.ok) throw Error();
   const data = await response.json();
   if (id !== generation) return;
-  const {version, chromium_version, quality, auto_window_size, cpu, memory_mb, language, refresh_seconds, incognito, kiosk} = data;
+  const {version, chromium_version, browser, quality, auto_window_size, cpu, memory_mb, language, refresh_seconds, incognito, kiosk} = data;
   if (authenticate && !saved('quality')) {
     $('quality').value = ({low:'3', balanced:'6', high:'9'})[quality] || 'auto';
   }
-  info = {version, chromium_version, quality, auto_window_size, cpu, memory_mb, language, refresh_seconds, incognito, kiosk};
+  info = {version, chromium_version, browser, quality, auto_window_size, cpu, memory_mb, language, refresh_seconds, incognito, kiosk};
   $('size').disabled = !auto_window_size;
   if (!auto_window_size) $('size').value = 'keep';
   root.dataset.kiosk = String(Boolean(kiosk));
@@ -238,7 +238,9 @@ $('restart').onclick = () => { $('prefs').close(); restart(); };
 function diagnostics() {
   const metric = (value, unit) => value == null ? '—' : `${value} ${unit}`;
   const rows = {
-    'Стан': $('state').textContent, 'ChromeHA': info.version, 'Chromium': info.chromium_version, 'Процесор': metric(info.cpu, '%'),
+    'З’єднання': $('state').textContent,
+    'Браузер': ({starting:'Запуск…', restarting:'Перезапуск…', running:'Працює', retry:'Збій, повтор через 5 с', failed:'Зупинено після збою'})[info.browser?.state] ?? '—',
+    ...(info.browser?.exit_code != null ? {'Код виходу':String(info.browser.exit_code)} : {}), 'ChromeHA': info.version, 'Chromium': info.chromium_version, 'Процесор': metric(info.cpu, '%'),
     'Пам’ять': metric(info.memory_mb, 'МБ'), 'Мова': info.language,
     'Режим': [info.incognito && 'Інкогніто', info.kiosk && 'Кіоск'].filter(Boolean).join(', ') || 'Звичайний',
     'Автооновлення': info.refresh_seconds ? `${info.refresh_seconds} с` : 'Вимкнено',
@@ -251,6 +253,27 @@ function diagnostics() {
     $('stats').append(dt, dd);
   }
 }
+let lastBrowserState;
+async function checkBrowser() {
+  if (document.hidden || paused) return;
+  try {
+    await readStatus(generation);
+    const state = info.browser?.state;
+    if (state === 'failed' && lastBrowserState !== state && !$('diag').open) $('status').click();
+    if (state === 'running') $('restartNote').textContent = '';
+    lastBrowserState = state;
+  } catch { /* Connection recovery is handled by the VNC client. */ }
+}
+setInterval(checkBrowser, 5000);
+$('restartBrowser').onclick = async () => {
+  if (info.browser?.state === 'running' && !confirm('Перезапустити Chromium? Незбережені зміни у вкладках можуть зникнути.')) return;
+  $('restartBrowser').disabled = true;
+  try {
+    const response = await fetch('./api/restart', {method:'POST',headers:{'X-ChromeHA':'1'},signal:AbortSignal.timeout(8000)});
+    $('restartNote').textContent = response.ok ? 'Запит прийнято. Очікуємо запуску…' : (await response.json()).error || 'Не вдалося перезапустити';
+  } catch { $('restartNote').textContent = 'Немає відповіді від служби запуску'; }
+  finally { setTimeout(() => { $('restartBrowser').disabled = false; }, 10000); }
+};
 $('refresh').onclick = async () => {
   $('refresh').disabled = true;
   try { await readStatus(generation); applyQuality(); }
