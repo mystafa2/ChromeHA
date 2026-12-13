@@ -36,15 +36,17 @@ jobs:
 
   build:
     needs: preflight
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: amd64
+            runner: ubuntu-24.04
             platform: linux/amd64
           - arch: aarch64
+            runner: ubuntu-24.04-arm
             platform: linux/arm64
     env:
       ARCH: ${{ matrix.arch }}
@@ -54,11 +56,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: docker/setup-qemu-action@v4
-        if: matrix.arch == 'aarch64'
-        with:
-          platforms: arm64
-          cache-image: false
       - name: Build local image with Supervisor base
         run: |
           base=$(jq -er --arg arch "$ARCH" '.build_from[$arch]' chromium/config.json)
@@ -83,3 +80,17 @@ jobs:
                 cmp "/src/$file" "/opt/chromeha/$file"
               done
             '
+      - name: Native sandboxed X11 startup and browser-only restart
+        run: |
+          set -eu
+          cid=$(docker run -d --network none --tmpfs /data --tmpfs /share --entrypoint /bin/sh "$IMAGE" -c 'echo "{\"start_url\":\"about:blank\"}" > /data/options.json; exec /run.sh')
+          trap 'docker logs "$cid" 2>&1 | grep -Ei "failure|fatal|exited|seccomp|error|traceback" | tail -30 || true; docker rm -f "$cid"' EXIT
+          sleep 15
+          check() {
+            docker exec "$cid" python3 -c 'import json,pathlib; state=json.loads(pathlib.Path("/run/chromeha/browser.json").read_text()); print(state); assert state["state"]=="running"'
+          }
+          check
+          docker exec "$cid" touch /run/chromeha/restart
+          sleep 15
+          check
+          if docker logs "$cid" 2>&1 | grep -E 'Chromium exited|seccomp-bpf failure|Service failure'; then exit 1; fi

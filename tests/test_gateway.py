@@ -16,7 +16,7 @@ class GatewayTest(unittest.IsolatedAsyncioTestCase):
         self.root = Path(tmp.name)
         self.files = self.root/'files'
         self.files.mkdir()
-        self.app = lambda **kw: gateway.make_app({}, 'temporary', self.root, self.files, self.root, **kw)
+        self.app = lambda **kw: gateway.make_app({}, 'temporary', self.root, self.files, self.root, runtime=self.root, **kw)
         self.c = TestClient(TestServer(self.app(peer='127.0.0.1')))
         await self.c.start_server()
         self.addAsyncCleanup(self.c.close)
@@ -29,7 +29,17 @@ class GatewayTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.c.put('/api/tiles', json=[])).status, 403)
         r = await self.c.get('/api/status')
         self.assertEqual(r.headers['Cache-Control'], 'no-store')
-        self.assertEqual((await r.json())['version'], '2.0.2')
+        self.assertEqual((await r.json())['version'], '2.0.3')
+
+    async def test_browser_recovery(self):
+        url = '/api/restart'
+        self.assertEqual((await self.c.post(url)).status, 403)
+        self.assertEqual((await self.c.post(url, headers=H)).status, 503)
+        (self.root/'browser.json').write_text(json.dumps(dict(state='failed', exit_code=-5)))
+        self.assertEqual((await (await self.c.get('/api/status')).json())['browser']['exit_code'], -5)
+        self.assertEqual((await self.c.post(url, headers=H)).status, 202)
+        self.assertTrue((self.root/'restart').exists())
+        self.assertEqual((await self.c.post(url, headers=H)).status, 429)
 
     async def test_browser_version(self):
         path = self.root / 'browser-version'

@@ -111,7 +111,7 @@ def browser_args(opt, executable):
         print('WARNING: disable_sandbox=true; Chromium process isolation is disabled!')
         args.append('--no-sandbox')
     if opt['disable_gpu']:
-        args.append('--disable-gpu')
+        args.extend(['--disable-gpu', '--disable-gpu-shader-disk-cache', '--disable-accelerated-2d-canvas'])
     if opt['cache_size_mb']:
         args.append(f"--disk-cache-size={opt['cache_size_mb'] * 1048576}")
     if opt['kiosk'] and not opt['force_tab_bar']:
@@ -194,10 +194,58 @@ def serve(opt, executable, desktop):
     ready('x11vnc', lambda: port(5900))
     start('gateway', ['python3', '/opt/chromeha/gateway.py'])
     ready('gateway', lambda: port(6080))
-    start('Chromium', browser_args(opt, executable), **desktop)
-    while True:
-        check()
-        time.sleep(1)
+    supervise_browser(opt, executable, desktop)
+
+
+def browser_state(state, code=None):
+    tmp = RUN / 'browser.tmp'
+    tmp.write_text(json.dumps(dict(state=state, exit_code=code)))
+    tmp.replace(RUN / 'browser.json')
+
+
+def supervise_browser(opt, executable, desktop):
+    restart = RUN / 'restart'
+    failures = 0
+    due = 0
+    while not stopping:
+        proc = children.get('Chromium')
+        manual = restart.exists()
+        if manual:
+            restart.unlink(missing_ok=True)
+            failures = 0
+            due = 0
+        if proc and (manual or proc.poll() is not None):
+            children.pop('Chromium')
+            if proc.poll() is None:
+                browser_state('restarting')
+                proc.terminate()
+                with suppress(sp.TimeoutExpired):
+                    proc.wait(timeout=6)
+            with suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
+            code = proc.wait()
+            if not manual:
+                failures = 1 if time.monotonic() - since > 120 else failures + 1
+                due = time.monotonic() + 5 if failures < 3 else float('inf')
+                print(f'Chromium exited ({code}); failure {failures}; keeping Ingress active')
+                browser_state('failed' if failures >= 3 else 'retry', code)
+        check_services = [p for name, p in children.items() if name != 'Chromium']
+        if any(p.poll() is not None for p in check_services):
+            raise RuntimeError('Desktop service stopped')
+        if 'Chromium' not in children and time.monotonic() >= due:
+            since = time.monotonic()
+            browser_state('starting')
+            try:
+                start('Chromium', browser_args(opt, executable), **desktop)
+            except OSError as exc:
+                browser_state('failed', exc.errno)
+                due = float('inf')
+            ready_reported = False
+        elif 'Chromium' in children and not ready_reported and time.monotonic() - since >= 4:
+            if sp.run(['xdotool', 'search', '--onlyvisible', '--class', 'chromium'], stdout=sp.DEVNULL).returncode == 0:
+                browser_state('running')
+                ready_reported = True
+        time.sleep(0.5)
 
 
 def shutdown(*_):

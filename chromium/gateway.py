@@ -38,7 +38,7 @@ async def headers(request, response):
         return
     response.headers.update({
         'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer', 'X-ChromeHA-Version': '2.0.2',
+        'Referrer-Policy': 'no-referrer', 'X-ChromeHA-Version': '2.0.3',
         'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' wss: ws:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
     })
 
@@ -138,7 +138,7 @@ def stats():
 
 
 def make_app(options, secret, data=Path('/data'), share=Path('/share/chromium'),
-             novnc=Path('/usr/share/novnc'), peer=SUPERVISOR):
+             novnc=Path('/usr/share/novnc'), peer=SUPERVISOR, runtime=Path('/run/chromeha')):
     tiles_file = data/'tiles.json'
     resize_lock = asyncio.Lock()
     uploads = asyncio.Semaphore(2)
@@ -161,6 +161,19 @@ def make_app(options, secret, data=Path('/data'), share=Path('/share/chromium'),
         except (OSError, TimeoutError):
             return error('Сервіс тимчасово недоступний', 503)
 
+    next_restart = 0
+
+    async def restart(request):
+        nonlocal next_restart
+        if time.monotonic() < next_restart:
+            return error('Зачекайте перед повторною спробою', 429)
+        if not (runtime/'browser.json').is_file():
+            return error('Запуск ще не завершено', 503)
+        (runtime/'restart').touch(exist_ok=False)
+        next_restart = time.monotonic() + 10
+        return web.json_response({'queued': True}, status=202)
+
+
     async def status(request):
         nonlocal previous
         mem, usage = stats()
@@ -173,7 +186,11 @@ def make_app(options, secret, data=Path('/data'), share=Path('/share/chromium'),
         defaults = dict(quality='adaptive', show_home=True, auto_window_size=True,
                         language='uk', kiosk=False, incognito=False, refresh_seconds=0)
         public = {k: options.get(k, v) for k, v in defaults.items()}
-        return web.json_response(dict(public, password=secret, version='2.0.2', chromium_version=CHROMIUM_VERSION, cpu=cpu, memory_mb=mem))
+        try:
+            public['browser'] = json.loads((runtime/'browser.json').read_text())
+        except (OSError, ValueError):
+            public['browser'] = {'state': 'starting'}
+        return web.json_response(dict(public, password=secret, version='2.0.3', chromium_version=CHROMIUM_VERSION, cpu=cpu, memory_mb=mem))
 
     async def resize(request):
         if not options.get('auto_window_size', True):
@@ -267,6 +284,7 @@ def make_app(options, secret, data=Path('/data'), share=Path('/share/chromium'),
     async def page(request):
         return web.FileResponse(ROOT/'web'/'index.html')
 
+    app.router.add_post('/api/restart', restart)
     app.router.add_get('/', page)
     app.router.add_static('/novnc/', novnc)
     app.router.add_static('/', ROOT/'web')
