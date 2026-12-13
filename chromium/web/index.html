@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <title>ChromeHA 2.0</title>
+  <link rel="stylesheet" href="./ui.css">
+  <script type="module" src="./ui.js"></script>
+</head>
+<body>
+<nav id="bar" aria-label="Керування Chromium">
+  <button id="status" title="Діагностика" aria-label="Діагностика"><i></i><strong>Chrome<span>HA</span></strong></button>
+  <button id="home" title="Головна" aria-label="Головна"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3Z"/></svg></button>
+  <div id="navkeys">
+    <button id="back" title="Назад" aria-label="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+    <button id="forward" title="Уперед" aria-label="Уперед"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    <button id="reload" title="Оновити сторінку" aria-label="Оновити сторінку"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg></button>
+    <button id="tab" title="Нова вкладка" aria-label="Нова вкладка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+  </div>
+  <form id="address" autocomplete="off">
+    <input id="url" inputmode="url" placeholder="Введіть адресу https://…" aria-label="Адреса сайту" autocapitalize="off" spellcheck="false" maxlength="4096">
+    <button id="go" title="Перейти" aria-label="Перейти"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+  </form>
+  <button id="files" title="Файли" aria-label="Файли"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6q0-2 2-2h6l3 3h7q2 0 2 2v9q0 2-2 2H4q-2 0-2-2ZM2 10h20"/></svg></button>
+  <button id="keyboard" title="Клавіатура й буфер обміну" aria-label="Клавіатура й буфер обміну"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2ZM6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15h8"/></svg></button>
+  <button id="pointer" title="Сенсорна панель" aria-label="Сенсорна панель"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l17 9-8 1-3 8Z"/></svg></button>
+  <button id="full" title="На весь екран" aria-label="На весь екран"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+  <button id="settings" title="Налаштування" aria-label="Налаштування"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg></button>
+</nav>
+<main id="view" aria-label="Віддалений браузер">
+  <div id="screen"></div>
+  <div id="pad" hidden><span id="cursor"></span></div>
+  <section id="notice"><b>Chrome<span>HA</span></b><p role="status" id="state">Підключення…</p><button id="retry" hidden>Повторити</button></section>
+</main>
+<dialog id="prefs" class="panel" aria-labelledby="prefsTitle">
+  <div class="row"><h2 id="prefsTitle">Налаштування</h2><button data-close aria-label="Закрити">×</button></div>
+  <label>Тема<select id="theme"><option value="auto">Системна</option><option value="light">Світла</option><option value="dark">Темна</option></select></label>
+  <label>Якість відео<select id="quality"><option value="auto">Адаптивна</option><option value="3">Економна</option><option value="6">Збалансована</option><option value="9">Висока</option></select></label>
+  <label>Розмір екрана<select id="size"><option value="auto">За вікном</option><option value="keep">Не змінювати</option><option>1280×720</option><option>1920×1080</option><option>1920×1200</option></select></label>
+  <label>Пауза у фоні<select id="idle"><option value="30">Через 30 с</option><option value="120">Через 2 хв</option><option value="600">Через 10 хв</option><option value="0">Ніколи</option></select></label>
+  <div class="row">Масштаб сторінки<div class="row"><button data-key="minus" aria-label="Зменшити">−</button><button data-key="reset">100%</button><button data-key="plus" aria-label="Збільшити">+</button></div></div>
+  <p>Двома пальцями змінюйте масштаб або прокручуйте сторінку. У режимі сенсорної панелі ведіть пальцем, щоб перемістити вказівник. Торкніться для кліку, утримуйте для правого кліку.</p>
+  <div class="row"><button id="padToggle">Сенсорна панель</button><button id="expand">На весь екран</button></div>
+  <div class="row"><button id="inspect">Діагностика</button><button id="restart">Перепідключити</button></div>
+</dialog>
+<dialog id="diag" class="panel" aria-labelledby="diagTitle">
+  <div class="row"><h2 id="diagTitle">Діагностика</h2><button data-close aria-label="Закрити">×</button></div>
+  <dl id="stats"></dl>
+  <button id="refresh">Оновити показники</button>
+  <button id="restartBrowser">Перезапустити Chromium</button>
+  <p id="restartNote" role="status"></p>
+</dialog>
+<dialog id="typing" class="panel" aria-labelledby="typingTitle">
+  <div class="row"><h2 id="typingTitle">Клавіатура й буфер</h2><button data-close aria-label="Закрити">×</button></div>
+  <textarea id="text" lang="uk" autocomplete="off" spellcheck="false" maxlength="4096" placeholder="Введіть текст українською або вставте його тут" aria-label="Текст для введення"></textarea>
+  <div class="row keys"><button data-key="escape">Esc</button><button data-key="tabKey">Tab</button><button data-key="erase">⌫</button><button data-key="enter">Enter</button><button data-key="copy">Ctrl+C</button><button data-key="paste">Ctrl+V</button></div>
+  <div id="letters"></div>
+  <div class="row keys"><button id="receive">З Chromium</button><button id="copyLocal">Копіювати</button><button id="pasteRemote">Вставити</button><button id="typeText" class="primary">Ввести</button></div>
+  <p>«Ввести» надсилає натискання клавіш. «Вставити» замінює буфер Chromium. Щоб отримати текст, спершу скопіюйте його в Chromium.</p>
+</dialog>
+<div id="toast" role="status" popover="manual"></div>
+</body>
+</html>

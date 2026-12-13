@@ -1,0 +1,73 @@
+{
+  "name": "Chromium Browser",
+  "version": "2.0.3",
+  "slug": "chromium_ha",
+  "description": "Повноцінний Chromium у Home Assistant: веб-браузер у бічній панелі через Ingress/noVNC з українськими налаштуваннями, вкладками, приватним режимом і автоматичним масштабуванням під екран.",
+  "url": "https://github.com/mystafa2/ChromeHA",
+  "arch": [
+    "amd64",
+    "aarch64"
+  ],
+  "build_from": {
+    "amd64": "ghcr.io/home-assistant/amd64-base:3.24",
+    "aarch64": "ghcr.io/home-assistant/aarch64-base:3.24"
+  },
+  "startup": "application",
+  "boot": "manual",
+  "init": false,
+  "ingress": true,
+  "ingress_port": 6080,
+  "panel_icon": "mdi:web",
+  "panel_title": "Chromium",
+  "map": [
+    "share:rw"
+  ],
+  "options": {
+    "start_url": "https://www.home-assistant.io",
+    "window_width": 1920,
+    "window_height": 1200,
+    "kiosk": false,
+    "incognito": false,
+    "disable_gpu": true,
+    "force_tab_bar": true,
+    "auto_window_size": true,
+    "additional_urls": [],
+    "quality": "adaptive",
+    "show_home": true,
+    "refresh_seconds": 0,
+    "language": "uk",
+    "restore_session": false,
+    "zoom_percent": 100,
+    "font_size": 16,
+    "cache_size_mb": 256,
+    "backup_profile_on_start": false,
+    "clear_cache_on_start": false,
+    "disable_sandbox": false
+  },
+  "schema": {
+    "start_url": "str",
+    "window_width": "int(640,3840)",
+    "window_height": "int(480,2160)",
+    "kiosk": "bool",
+    "incognito": "bool",
+    "disable_gpu": "bool",
+    "force_tab_bar": "bool",
+    "auto_window_size": "bool",
+    "additional_urls": [
+      "str"
+    ],
+    "quality": "list(adaptive|low|balanced|high)",
+    "show_home": "bool",
+    "refresh_seconds": "int(0,86400)",
+    "language": "str",
+    "restore_session": "bool",
+    "zoom_percent": "int(25,500)",
+    "font_size": "int(8,72)",
+    "cache_size_mb": "int(0,4096)",
+    "backup_profile_on_start": "bool",
+    "clear_cache_on_start": "bool",
+    "disable_sandbox": "bool"
+  },
+  "ingress_entry": "index.html",
+  "panel_admin": true
+}

@@ -1,0 +1,102 @@
+name: ChromeHA CI
+
+'on':
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * 1'  # Weekly Chromium availability, UTC
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'PyYAML>=6,<7' 'aiohttp>=3.12,<4'
+      - name: Check config, syntax, GHCR and Alpine Chromium releases
+        run: python checks/preflight.py --online
+      - name: Gateway tests
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          if [[ -d tests ]]; then
+            python -m unittest discover -s tests
+          else
+            echo '::notice::No tests directory yet; skipping discovery.'
+          fi
+
+  build:
+    needs: preflight
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            platform: linux/amd64
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+    env:
+      ARCH: ${{ matrix.arch }}
+      PLATFORM: ${{ matrix.platform }}
+      IMAGE: chromeha:ci-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build local image with Supervisor base
+        run: |
+          base=$(jq -er --arg arch "$ARCH" '.build_from[$arch]' chromium/config.json)
+          docker build --pull --platform "$PLATFORM" --build-arg "BUILD_FROM=$base" \
+            --build-arg "BUILD_ARCH=$ARCH" -t "$IMAGE" chromium
+      - name: Verify packaged files and dependencies without starting the add-on
+        run: |
+          test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$IMAGE")" = "$PLATFORM"
+          docker run --rm --network none --platform "$PLATFORM" --entrypoint /bin/sh \
+            -v "$PWD/chromium:/src:ro" "$IMAGE" -ec '
+              apk info -e chromium novnc py3-aiohttp
+              apk list --installed chromium
+              chromium --version
+              chromium --version | cmp - /opt/chromeha/browser-version
+              cd /opt/chromeha
+              python3 -c "import gateway; assert gateway.CHROMIUM_VERSION; print(gateway.CHROMIUM_VERSION)"
+              python3 -c "import aiohttp.web"
+              test -x /run.sh
+              bash -n /run.sh
+              test -s /usr/share/novnc/core/rfb.js
+              for file in config.json gateway.py web/index.html web/ui.css web/ui.js web/extras.js web/extras.css; do
+                cmp "/src/$file" "/opt/chromeha/$file"
+              done
+            '
+      - name: Native sandboxed X11 startup and browser-only restart
+        # Ephemeral hosted VM only. Chromium's setuid helper creates nested namespaces.
+        # Do not grant additional capabilities to untrusted PRs or the HA add-on.
+        if: github.event_name != 'pull_request' && github.repository == 'mystafa2/ChromeHA' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release-2.0.3' || github.ref_type == 'tag')
+        run: |
+          set -eu
+          cid=$(docker run -d --network none --cap-add SYS_ADMIN --tmpfs /data --tmpfs /share --entrypoint /bin/sh "$IMAGE" -c 'echo "{\"start_url\":\"about:blank\"}" > /data/options.json; exec /run.sh')
+          trap 'docker logs "$cid" 2>&1 | grep -Ei "failure|fatal|exited|seccomp|error|traceback" | tail -30 || true; docker rm -f "$cid"' EXIT
+          sleep 15
+          check() {
+            docker exec "$cid" python3 -c 'import json,pathlib; state=json.loads(pathlib.Path("/run/chromeha/browser.json").read_text()); print(state); assert state["state"]=="running"'
+          }
+          check
+          pid=$(docker exec "$cid" pidof chromium-browser || docker exec "$cid" pidof chromium || true)
+          docker exec "$cid" touch /run/chromeha/restart
+          sleep 15
+          check
+          docker exec "$cid" test ! -f /run/chromeha/restart
+          if [ -n "$pid" ]; then test "$pid" != "$(docker exec "$cid" pidof chromium-browser || docker exec "$cid" pidof chromium || true)"; fi
+          if docker logs "$cid" 2>&1 | grep -E 'Chromium exited|seccomp-bpf failure|Service failure'; then exit 1; fi
