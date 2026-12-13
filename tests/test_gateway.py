@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -28,7 +29,18 @@ class GatewayTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.c.put('/api/tiles', json=[])).status, 403)
         r = await self.c.get('/api/status')
         self.assertEqual(r.headers['Cache-Control'], 'no-store')
-        self.assertEqual((await r.json())['version'], '2.0.0')
+        self.assertEqual((await r.json())['version'], '2.0.1')
+
+    async def test_supervisor_entry(self):
+        cfg = json.loads((gateway.ROOT / 'config.json').read_text())
+        # Supervisor already inserts the slash after the ingress token.
+        prefix = '/api/hassio_ingress/example/'
+        entry = prefix + cfg['ingress_entry']
+        self.assertEqual(entry, prefix + 'index.html')
+        response = await self.c.get(entry[len(prefix)-1:])
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.headers['X-ChromeHA-Version'], cfg['version'])
+        self.assertIn('ui.js', await response.text())
 
     async def test_bookmarks(self):
         items = [dict(title='Дім', icon='', url='https://example.org/')]

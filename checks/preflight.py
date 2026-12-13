@@ -52,7 +52,7 @@ def metadata():
                 f"Invalid build_from[{arch}]: {image}")
     require(cfg["ingress"] is True and 1 <= cfg["ingress_port"] <= 65535
             and not cfg.get("ports") and not cfg.get("host_network"), "Expected ingress only")
-    require(cfg["ingress_entry"] == "/index.html", "Ingress should open the ChromeHA UI")
+    require(cfg["ingress_entry"] == "index.html", "Supervisor adds the leading slash; use index.html")
     keys = cfg["schema"].keys()
     require(cfg["options"].keys() == keys, "Options/schema mismatch")
     for key, value in cfg["options"].items():
